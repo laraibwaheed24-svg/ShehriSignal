@@ -30,8 +30,47 @@ if not st.session_state.admin_logged_in:
 
 else:
     st.success("Welcome to the Admin Dashboard!")
-    st.write("Admin authentication successful.")
+    st.write("Manage and monitor citizen complaints.")
 
+    import requests
+    import pandas as pd
+    from frontend.config import BACKEND_API_URL
+
+    try:
+        response = requests.get(
+            f"{BACKEND_API_URL}/admin/complaints",
+            timeout=30
+        )
+
+        if response.status_code == 200:
+            complaints = response.json()
+
+            if complaints:
+                df = pd.DataFrame(complaints)
+
+                total = len(df)
+                resolved = len(df[df["status"] == "Resolved"])
+                pending = len(df[df["status"] != "Resolved"])
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric("Total Complaints", total)
+                col2.metric("Resolved", resolved)
+                col3.metric("Pending", pending)
+
+                st.divider()
+                st.subheader("All Complaints")
+                st.dataframe(df, use_container_width=True)
+
+            else:
+                st.info("No complaints have been submitted yet.")
+
+        else:
+            st.error("Could not load complaints.")
+
+    except requests.exceptions.RequestException:
+        st.error("Backend server is unavailable.")
+    
     if st.button("Logout"):
         st.session_state.admin_logged_in = False
         st.rerun()
