@@ -225,6 +225,8 @@ def get_all_complaints(
             "priority": item.priority,
             "department": item.department,
             "location": item.location,
+            "latitude": item.latitude,
+            "longitude": item.longitude,
             "status": item.status,
             "created_at": item.created_at
         }
