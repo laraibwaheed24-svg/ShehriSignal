@@ -14,3 +14,4 @@ streamlit-folium
 Pillow
 python-multipart
 httpx
+requests
