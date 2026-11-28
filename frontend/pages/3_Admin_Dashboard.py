@@ -39,6 +39,10 @@ else:
     try:
         response = requests.get(
             f"{BACKEND_API_URL}/admin/complaints",
+            auth=(
+                os.getenv("ADMIN_USERNAME", "admin"),
+                os.getenv("ADMIN_PASSWORD", "")
+            ),
             timeout=30
         )
 
