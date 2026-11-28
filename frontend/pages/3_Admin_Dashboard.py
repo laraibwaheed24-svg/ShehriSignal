@@ -65,6 +65,57 @@ else:
                 st.divider()
                 st.subheader("All Complaints")
                 st.dataframe(df, use_container_width=True)
+                st.divider()
+                st.subheader("Update Complaint Status")
+
+                for complaint in complaints:
+                    st.write(f"**{complaint['title']}**")
+                    st.caption(f"Tracking ID: {complaint['tracking_id']}")
+
+                    col1, col2 = st.columns([3, 1])
+
+                    with col1:
+                        new_status = st.selectbox(
+                            "Select Status",
+                            [
+                                "Reported",
+                                "Under Review",
+                                "In Progress",
+                                "Resolved"
+                            ],
+                            index=[
+                                "Reported",
+                                "Under Review",
+                                "In Progress",
+                                "Resolved"
+                            ].index(complaint["status"]),
+                            key=f"status_{complaint['tracking_id']}"
+                         )
+
+                     with col2:
+                         if st.button(
+                             "Update",
+                             key=f"update_{complaint['tracking_id']}"
+                         ):
+                             try:
+                                 update_response = requests.patch(
+                                     f"{BACKEND_API_URL}/admin/complaints/{complaint['tracking_id']}/status",
+                                     json={"status": new_status},
+                                     auth=(
+                                         os.getenv("ADMIN_USERNAME", "admin"),
+                                         os.getenv("ADMIN_PASSWORD", "")
+                                     ),
+                                     timeout=30
+                                 )
+
+                                 if update_response.status_code == 200:
+                                     st.success("Status updated successfully!")
+                                     st.rerun()
+                                 else:
+                                     st.error("Could not update complaint status.")
+
+                            except requests.exceptions.RequestException:
+                                st.error("Backend server is unavailable.")
 
             else:
                 st.info("No complaints have been submitted yet.")
