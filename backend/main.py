@@ -141,4 +141,33 @@ def submit_complaint(
             status_code=500,
             detail="Could not save complaint. Please try again."
         )
+        
+
+@app.get("/complaints/track/{tracking_id}")
+def track_complaint(
+    tracking_id: str,
+    db: Session = Depends(get_db)
+):
+    complaint = db.query(Complaint).filter(
+        Complaint.tracking_id == tracking_id
+    ).first()
+
+    if not complaint:
+        raise HTTPException(
+            status_code=404,
+            detail="Complaint not found. Please check your tracking ID."
+        )
+
+    return {
+        "tracking_id": complaint.tracking_id,
+        "title": complaint.title,
+        "description": complaint.description,
+        "category": complaint.category,
+        "priority": complaint.priority,
+        "department": complaint.department,
+        "location": complaint.location,
+        "status": complaint.status,
+        "created_at": complaint.created_at,
+        "updated_at": complaint.updated_at
+    }
 
