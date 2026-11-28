@@ -1,1 +1,16 @@
-
+streamlit
+fastapi
+uvicorn
+google-genai
+psycopg2-binary
+sqlalchemy
+python-dotenv
+pandas
+plotly
+sentence-transformers
+scikit-learn
+folium
+streamlit-folium
+Pillow
+python-multipart
+httpx
