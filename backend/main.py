@@ -1,19 +1,21 @@
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from datetime import datetime
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Depends
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.services.ai_service import analyze_complaint
+from backend.database import get_db
+from backend.models import Complaint, ComplaintStatusHistory
+from backend.schemas import ComplaintCreate
 
 app = FastAPI(
     title="ShehriSignal API",
     description="AI-powered Civic Complaint Management System",
     version="1.0.0"
 )
-
-
-class ComplaintRequest(BaseModel):
-    title: str = Field(min_length=3, max_length=200)
-    description: str = Field(min_length=10, max_length=3000)
 
 
 @app.get("/")
@@ -33,7 +35,7 @@ def health_check():
 
 
 @app.post("/analyze-complaint")
-def analyze(request: ComplaintRequest):
+def analyze(request: ComplaintCreate):
 
     try:
         result = analyze_complaint(
@@ -46,14 +48,97 @@ def analyze(request: ComplaintRequest):
             "analysis": result
         }
 
-    except ValueError as error:
-        raise HTTPException(
-            status_code=503,
-            detail=str(error)
-        )
-
     except Exception:
         raise HTTPException(
             status_code=502,
             detail="AI complaint analysis failed."
         )
+
+
+@app.post("/complaints/submit")
+def submit_complaint(
+    request: ComplaintCreate,
+    db: Session = Depends(get_db)
+):
+
+    # Generate unique tracking ID
+    tracking_id = (
+        f"SHS-{datetime.now().year}-"
+        f"{uuid4().hex[:8].upper()}"
+    )
+
+    # Analyze complaint using Gemini
+    try:
+        analysis = analyze_complaint(
+            request.title,
+            request.description
+        )
+
+        category = analysis.get("category", "Other")
+        priority = analysis.get("priority", "Medium")
+        department = analysis.get("department", "Unassigned")
+        summary = analysis.get("summary", request.description)
+
+        ai_status = "completed"
+
+    except Exception:
+        # Allow citizens to submit even if AI is unavailable
+        category = "Pending Analysis"
+        priority = "Pending"
+        department = "Unassigned"
+        summary = request.description
+
+        ai_status = "pending"
+
+    # Create complaint record
+    complaint = Complaint(
+        tracking_id=tracking_id,
+        title=request.title,
+        description=request.description,
+        category=category,
+        priority=priority,
+        department=department,
+        ai_summary=summary,
+        location=request.location,
+        latitude=request.latitude,
+        longitude=request.longitude,
+        status="Reported"
+    )
+
+    try:
+        db.add(complaint)
+        db.flush()
+
+        # Record initial complaint status
+        history = ComplaintStatusHistory(
+            complaint_id=complaint.id,
+            old_status=None,
+            new_status="Reported",
+            updated_by="System",
+            remarks="Complaint submitted"
+        )
+
+        db.add(history)
+        db.commit()
+
+        return {
+            "message": "Complaint submitted successfully",
+            "tracking_id": tracking_id,
+            "status": "Reported",
+            "ai_status": ai_status,
+            "analysis": {
+                "category": category,
+                "priority": priority,
+                "department": department,
+                "summary": summary
+            }
+        }
+
+    except SQLAlchemyError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save complaint. Please try again."
+        )
+
