@@ -205,3 +205,24 @@ def get_complaint_history(
         for item in history
     ]
 
+
+@app.get("/admin/complaints")
+def get_all_complaints(db: Session = Depends(get_db)):
+    complaints = db.query(Complaint).order_by(
+        Complaint.created_at.desc()
+    ).all()
+
+    return [
+        {
+            "tracking_id": item.tracking_id,
+            "title": item.title,
+            "description": item.description,
+            "category": item.category,
+            "priority": item.priority,
+            "department": item.department,
+            "location": item.location,
+            "status": item.status,
+            "created_at": item.created_at
+        }
+        for item in complaints
+    ]
