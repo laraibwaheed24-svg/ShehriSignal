@@ -230,3 +230,61 @@ def get_all_complaints(
         }
         for item in complaints
     ]
+
+
+@app.patch("/admin/complaints/{tracking_id}/status")
+def update_complaint_status(
+    tracking_id: str,
+    status_data: dict,
+    db: Session = Depends(get_db),
+    admin: str = Depends(verify_admin)
+):
+    allowed_statuses = [
+        "Reported",
+        "Under Review",
+        "In Progress",
+        "Resolved"
+    ]
+
+    new_status = status_data.get("status")
+
+    if new_status not in allowed_statuses:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid complaint status."
+        )
+
+    complaint = db.query(Complaint).filter(
+        Complaint.tracking_id == tracking_id
+    ).first()
+
+    if not complaint:
+        raise HTTPException(
+            status_code=404,
+            detail="Complaint not found."
+        )
+
+    old_status = complaint.status
+
+    if old_status == new_status:
+        return {"message": "Complaint already has this status."}
+
+    complaint.status = new_status
+
+    history = ComplaintStatusHistory(
+        complaint_id=complaint.id,
+        old_status=old_status,
+        new_status=new_status,
+        updated_by=admin
+    )
+
+    db.add(history)
+    db.commit()
+    db.refresh(complaint)
+
+    return {
+        "message": "Complaint status updated successfully.",
+        "tracking_id": complaint.tracking_id,
+        "old_status": old_status,
+        "new_status": complaint.status
+    }
