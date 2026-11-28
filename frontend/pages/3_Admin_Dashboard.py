@@ -61,6 +61,26 @@ else:
                 col1.metric("Total Complaints", total)
                 col2.metric("Resolved", resolved)
                 col3.metric("Pending", pending)
+                st.divider()
+                st.subheader("📊 Complaint Analytics")
+
+                chart_col1, chart_col2 = st.columns(2)
+
+                with chart_col1:
+                    st.write("Complaints by Category")
+
+                    category_counts = df["category"].fillna(
+                        "Uncategorized"
+                    ).value_counts()
+
+                    st.bar_chart(category_counts)
+
+                with chart_col2:
+                    st.write("Complaints by Status")
+
+                    status_counts = df["status"].value_counts()
+
+                    st.bar_chart(status_counts)
 
                 st.divider()
                 st.subheader("All Complaints")
