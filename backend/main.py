@@ -11,6 +11,7 @@ from backend.database import get_db
 from backend.models import Complaint, ComplaintStatusHistory
 from backend.schemas import ComplaintCreate
 from backend.admin_auth import verify_admin
+from backend.services.duplicate_service import find_similar_complaints
 
 app = FastAPI(
     title="ShehriSignal API",
@@ -91,6 +92,23 @@ def submit_complaint(
 
         ai_status = "pending"
 
+        # Check for similar existing complaints
+        similar_complaints = []
+
+        try:
+            existing_complaints = db.query(Complaint).order_by(
+                Complaint.created_at.desc()
+            ).limit(200).all()
+
+            similar_complaints = find_similar_complaints(
+                request.description,
+                existing_complaints
+            )
+
+        except Exception:
+            # Duplicate detection should not block complaint submission
+            similar_complaints = []
+    
     # Create complaint record
     complaint = Complaint(
         tracking_id=tracking_id,
@@ -127,6 +145,7 @@ def submit_complaint(
             "tracking_id": tracking_id,
             "status": "Reported",
             "ai_status": ai_status,
+            "similar_complaints": similar_complaints,
             "analysis": {
                 "category": category,
                 "priority": priority,
