@@ -10,6 +10,7 @@ from backend.services.ai_service import analyze_complaint
 from backend.database import get_db
 from backend.models import Complaint, ComplaintStatusHistory
 from backend.schemas import ComplaintCreate
+from backend.admin_auth import verify_admin
 
 app = FastAPI(
     title="ShehriSignal API",
@@ -207,7 +208,10 @@ def get_complaint_history(
 
 
 @app.get("/admin/complaints")
-def get_all_complaints(db: Session = Depends(get_db)):
+def get_all_complaints(
+    db: Session = Depends(get_db),
+    admin: str = Depends(verify_admin)
+):
     complaints = db.query(Complaint).order_by(
         Complaint.created_at.desc()
     ).all()
