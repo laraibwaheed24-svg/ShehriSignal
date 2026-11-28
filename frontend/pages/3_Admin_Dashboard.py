@@ -86,6 +86,50 @@ else:
                 st.subheader("All Complaints")
                 st.dataframe(df, use_container_width=True)
                 st.divider()
+                st.subheader("📍 Complaint Locations")
+
+                import folium
+                from streamlit_folium import st_folium
+
+                map_data = df.dropna(subset=["latitude", "longitude"])
+
+                map_data = map_data[
+                    (map_data["latitude"] != 0) &
+                    (map_data["longitude"] != 0)
+                ]
+
+                if not map_data.empty:
+                    center_lat = map_data["latitude"].mean()
+                    center_lon = map_data["longitude"].mean()
+
+                    issue_map = folium.Map(
+                        location=[center_lat, center_lon],
+                        zoom_start=12
+                    )
+
+                    for _, complaint in map_data.iterrows():
+                        folium.Marker(
+                            location=[
+                                complaint["latitude"],
+                                complaint["longitude"]
+                            ],
+                            popup=(
+                                f"{complaint['title']}<br>"
+                                f"Status: {complaint['status']}"
+                            ),
+                            tooltip=complaint["category"] or "Civic Issue"
+                        ).add_to(issue_map)
+
+                    st_folium(issue_map, width=None, height=500)
+
+                else:
+                    st.info(
+                        "No complaint coordinates available yet. "
+                        "Location pins will appear when citizens submit coordinates."
+                    )
+
+                
+                st.divider()
                 st.subheader("Update Complaint Status")
 
                 for complaint in complaints:
