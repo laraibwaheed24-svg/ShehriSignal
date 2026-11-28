@@ -171,3 +171,37 @@ def track_complaint(
         "updated_at": complaint.updated_at
     }
 
+
+
+@app.get("/complaints/track/{tracking_id}/history")
+def get_complaint_history(
+    tracking_id: str,
+    db: Session = Depends(get_db)
+):
+    complaint = db.query(Complaint).filter(
+        Complaint.tracking_id == tracking_id
+    ).first()
+
+    if not complaint:
+        raise HTTPException(
+            status_code=404,
+            detail="Complaint not found."
+        )
+
+    history = db.query(ComplaintStatusHistory).filter(
+        ComplaintStatusHistory.complaint_id == complaint.id
+    ).order_by(
+        ComplaintStatusHistory.created_at.asc()
+    ).all()
+
+    return [
+        {
+            "old_status": item.old_status,
+            "new_status": item.new_status,
+            "updated_by": item.updated_by,
+            "remarks": item.remarks,
+            "created_at": item.created_at
+        }
+        for item in history
+    ]
+
